@@ -27,6 +27,7 @@
     </header>
 
         <main class="container app-main">
+      <div id="form-error" role="alert" aria-live="polite"></div>
       <!-- ======================================================
            VISÃO 1: LISTA DE PACIENTES
       ======================================================= -->
@@ -56,15 +57,15 @@
         </section>
 
         <p id="result-counter" class="result-counter" aria-live="polite"></p>
-        <div id="feedback-message" class="hidden"></div>
         
         <form id="patient-form">
-          <input type="text" id="name" placeholder="Nome completo" required />
-          <input type="date" id="birthDate" required />
+          <input type="text" id="name" aria-label="Nome completo" placeholder="Nome completo" maxlength="120" required />
+          <input type="date" id="birthDate" aria-label="Data de nascimento" required />
           <input
             type="text"
             id="nationalId"
-            placeholder="Documento / CPF"
+            placeholder="CNS"
+            aria-label="CNS"
             required
           />
           <button type="submit">Cadastrar Paciente</button>
@@ -87,6 +88,23 @@
           <!-- Onde o render.js vai injetar o nome e dados do paciente selecionado -->
           <div id="patient-detail-header" class="mb-4"></div>
         </div>
+
+        <section class="mb-4" aria-label="Foto do paciente">
+          <h2 class="h5">Foto do paciente</h2>
+          <figure id="photo-preview" class="d-none">
+            <img id="patient-photo-preview" class="patient-photo" alt="Foto do paciente" />
+            <figcaption id="photo-preview-caption" class="small text-muted mt-1"></figcaption>
+          </figure>
+          <form id="photo-form" class="patient-photo-form">
+            <label for="patient-photo" class="form-label">Escolha uma foto JPEG ou PNG de até 2 MB</label>
+            <input id="patient-photo" class="form-control" type="file" accept="image/jpeg,image/png" />
+            <div class="d-flex gap-2 mt-2">
+              <button id="photo-submit" type="submit" class="btn btn-primary" disabled>Enviar foto</button>
+              <button id="photo-cancel" type="button" class="btn btn-outline-secondary" disabled>Cancelar seleção</button>
+            </div>
+            <p id="photo-status" class="small mt-2" role="status" aria-live="polite"></p>
+          </form>
+        </section>
 
         <!-- Formulário para registrar novo atendimento -->
         <section class="mb-5">

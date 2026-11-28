@@ -16,9 +16,12 @@
  * Nunca o contrário. A tela nunca é a fonte da verdade.
  * ============================================================
  */
-import { listPatients, createPatient, getPatient, getEncounters, createEncounter } from "./api.js";
+import { listPatients, createPatient, getPatient, getEncounters, createEncounter, uploadPatientPhoto } from "./api.js";
 import { subscribe, getState, setPatients, setSearchTerm, setOnlyActive, setError, setSelectedPatient, clearSelectedPatient, addEncounter} from "./state.js";
 import { renderPatientList, renderCounter, renderLoading, renderError, renderPatientDetailHeader, renderEncounterList } from "./render.js";
+import { clearFormError, setPhotoPreview, clearPhotoPreview, setPhotoUploading, updatePatient } from "./state.js";
+import { renderFormError, renderPhotoForm } from "./render.js";
+import { renderApiError } from "./errors.js";
 
 /* --- Os elementos que existem na página. Buscamos UMA vez. --- */
 const searchInput = document.querySelector("#search-input");
@@ -34,13 +37,19 @@ const btnBack = document.querySelector("#btn-back");
 const patientDetailHeader = document.querySelector("#patient-detail-header");
 const encounterListElement = document.querySelector("#encounter-list");
 const encounterForm = document.querySelector("#encounter-form");
-const encounterErrorElement = document.querySelector("#encounter-error");
+const photoForm = document.getElementById("photo-form");
+const photoInput = document.getElementById("patient-photo");
+
+function showError(error, fallback) {
+  renderApiError(error.apiError ?? { error: { message: error.message || fallback, details: null } });
+}
 
 /**
  * A ÚNICA função que desenha a tela inteira.
  * Ela é chamada toda vez que o estado muda — e apenas por isso.
  */
 function renderApp(state) {
+  renderFormError(state, document.getElementById("form-error"));
   // Se houver um paciente selecionado, mostramos a tela de atendimentos
   if (state.selectedPatient) {
     patientsView.classList.add("d-none");
@@ -48,6 +57,7 @@ function renderApp(state) {
 
     renderPatientDetailHeader(state.selectedPatient, patientDetailHeader);
     renderEncounterList(state.encounters, encounterListElement);
+    renderPhotoForm(state);
     return;
   }
   // Caso contrário, mostramos a lista de pacientes
@@ -83,6 +93,7 @@ onlyActiveInput.addEventListener("change", (event) => {
 if (patientForm) {
   patientForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    clearFormError();
 
     const patientData = {
       name: document.getElementById("name").value,
@@ -98,10 +109,9 @@ if (patientForm) {
       const updatedPatients = await listPatients();
       setPatients(updatedPatients);
 
-      alert("Paciente cadastrado com sucesso!");
 
     } catch (error) {
-      alert("Erro: " + error.message);
+      showError(error, "Falha ao cadastrar paciente.");
     }
   });
 }
@@ -110,9 +120,7 @@ if (encounterForm) {
   encounterForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    // Esconde mensagem de erro anterior
-    encounterErrorElement.classList.add("d-none");
-    encounterErrorElement.textContent = "";
+    clearFormError();
 
     const state = getState();
     if (!state.selectedPatient) return;
@@ -134,9 +142,7 @@ if (encounterForm) {
       addEncounter(novoAtendimento);
 
     } catch (error) {
-      // Mostra amigavelmente o erro vindo do backend
-      encounterErrorElement.textContent = error.message;
-      encounterErrorElement.classList.remove("d-none");
+      showError(error, "Falha ao registrar atendimento.");
     }
   });
 }
@@ -159,17 +165,49 @@ patientListElement.addEventListener("click", async (event) => {
       getEncounters(patientId),
     ]);
 
+    photoForm.reset();
     setSelectedPatient(patient, encounters);
 
   } catch (error) {
-    alert("Erro ao abrir atendimentos: " + error.message);
+    showError(error, "Falha ao abrir atendimentos.");
     return;
   }
 });
 
 /* Clique no botão "Voltar" */
 btnBack.addEventListener("click", () => {
+  photoForm.reset();
   clearSelectedPatient();
+});
+
+photoInput.addEventListener("change", () => {
+  const file = photoInput.files[0];
+  clearFormError();
+  setPhotoPreview(file ?? null, file ? URL.createObjectURL(file) : null);
+});
+
+document.getElementById("photo-cancel").addEventListener("click", () => {
+  photoForm.reset();
+  clearFormError();
+  clearPhotoPreview();
+});
+
+photoForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const state = getState();
+  if (!state.selectedPatient || !state.photoFile || state.isUploadingPhoto) return;
+  clearFormError();
+  setPhotoUploading(true);
+  try {
+    const updated = await uploadPatientPhoto(state.selectedPatient.id, state.photoFile);
+    updatePatient(updated);
+    photoForm.reset();
+    clearPhotoPreview();
+  } catch (error) {
+    showError(error, "Falha ao enviar foto.");
+  } finally {
+    setPhotoUploading(false);
+  }
 });
 
 /* --- Carga inicial --- */

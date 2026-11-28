@@ -196,3 +196,7 @@ form#patient-form button:hover {
   font-size: 1rem;
   font-weight: 700;
 }
+
+.patient-photo { width: 160px; height: 160px; object-fit: cover; border-radius: var(--raio-md); }
+.patient-card__photo { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; margin-bottom: var(--espaco-3); }
+.patient-photo-form { max-width: 480px; }

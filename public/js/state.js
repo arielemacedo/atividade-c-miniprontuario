@@ -29,6 +29,11 @@ const state = {
   selectedPatient: null,
   encounters: [],
   encounterError: null,
+  formError: null,
+  fieldErrors: {},
+  photoFile: null,
+  photoPreviewUrl: null,
+  isUploadingPhoto: false,
 };
 
 /** Quem quer ser avisado quando o estado mudar. */
@@ -121,6 +126,9 @@ export function setError(message) {
 }
 
 export function setSelectedPatient(patient, encounters = []) {
+  resetPhotoPreview();
+  state.formError = null;
+  state.fieldErrors = {};
   state.selectedPatient = patient;
   state.encounters = encounters;
   state.encounterError = null;
@@ -128,6 +136,9 @@ export function setSelectedPatient(patient, encounters = []) {
 }
 
 export function clearSelectedPatient() {
+  resetPhotoPreview();
+  state.formError = null;
+  state.fieldErrors = {};
   state.selectedPatient = null;
   state.encounters = [];
   state.encounterError = null;
@@ -142,5 +153,46 @@ export function setEncounterError(message) {
 export function addEncounter(encounter) {
   state.encounters = [encounter, ...state.encounters];
   state.encounterError = null;
+  notify();
+}
+
+export function setFormError(message, details = {}) {
+  state.formError = message;
+  state.fieldErrors = details;
+  notify();
+}
+
+export function clearFormError() {
+  state.formError = null;
+  state.fieldErrors = {};
+  notify();
+}
+
+function resetPhotoPreview() {
+  if (state.photoPreviewUrl) URL.revokeObjectURL(state.photoPreviewUrl);
+  state.photoFile = null;
+  state.photoPreviewUrl = null;
+}
+
+export function setPhotoPreview(file, url) {
+  resetPhotoPreview();
+  state.photoFile = file;
+  state.photoPreviewUrl = url;
+  notify();
+}
+
+export function clearPhotoPreview() {
+  resetPhotoPreview();
+  notify();
+}
+
+export function setPhotoUploading(uploading) {
+  state.isUploadingPhoto = uploading;
+  notify();
+}
+
+export function updatePatient(updated) {
+  state.patients = state.patients.map(patient => patient.id === updated.id ? updated : patient);
+  if (state.selectedPatient?.id === updated.id) state.selectedPatient = updated;
   notify();
 }

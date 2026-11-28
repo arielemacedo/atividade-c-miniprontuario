@@ -45,6 +45,7 @@ function patientCardTemplate(patient) {
 
   return `
     <li class="patient-card${cardModifier}">
+      ${patient.photoUrl ? `<img class="patient-card__photo" src="${escapeHtml(patient.photoUrl)}" alt="Foto de ${escapeHtml(patient.name)}" />` : ""}
       <div class="d-flex justify-content-between align-items-start gap-2">
         <h2 class="patient-card__name">${escapeHtml(patient.name)}</h2>
         <span class="status-badge ${badgeModifier}">${badgeLabel}</span>
@@ -176,4 +177,48 @@ export function renderEncounterList(encounters, container) {
     return;
   }
   container.innerHTML = encounters.map(encounterItemTemplate).join("");
+}
+
+export function renderFormError(state, container) {
+  container.replaceChildren();
+  if (!state.formError) return;
+  const box = document.createElement("div");
+  box.className = "alert alert-danger";
+  const message = document.createElement("p");
+  message.className = "mb-0";
+  message.textContent = state.formError;
+  box.appendChild(message);
+
+  const labels = { name: "Nome", birthDate: "Data de nascimento", nationalId: "CNS", _form: "Formulário" };
+  const fields = Object.entries(state.fieldErrors);
+  if (fields.length) {
+    const list = document.createElement("ul");
+    list.className = "mb-0 mt-2";
+    for (const [field, messages] of fields) {
+      const item = document.createElement("li");
+      item.textContent = `${labels[field] ?? field}: ${[].concat(messages).join(", ")}`;
+      list.appendChild(item);
+    }
+    box.appendChild(list);
+  }
+  container.appendChild(box);
+}
+
+export function renderPhotoForm(state) {
+  const source = state.photoPreviewUrl || state.selectedPatient.photoUrl;
+  const image = document.getElementById("patient-photo-preview");
+  document.getElementById("photo-preview").classList.toggle("d-none", !source);
+  if (source) image.src = source;
+  else image.removeAttribute("src");
+  image.alt = `Foto de ${state.selectedPatient.name}`;
+  document.getElementById("photo-preview-caption").textContent = state.photoPreviewUrl ? "Prévia da foto selecionada" : "Foto atual";
+  document.getElementById("patient-photo").disabled = state.isUploadingPhoto;
+  const submit = document.getElementById("photo-submit");
+  submit.disabled = !state.photoFile || state.isUploadingPhoto;
+  submit.textContent = state.isUploadingPhoto ? "Enviando..." : "Enviar foto";
+  document.getElementById("photo-cancel").disabled = !state.photoFile || state.isUploadingPhoto;
+  document.getElementById("photo-status").textContent = state.isUploadingPhoto
+    ? "Enviando foto..."
+    : state.photoFile ? "Confira a prévia antes de enviar." : "";
+  document.getElementById("btn-back").disabled = state.isUploadingPhoto;
 }

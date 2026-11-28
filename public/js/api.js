@@ -13,107 +13,50 @@
  * ============================================================
  */
 
-/**
- * A fonte dos dados.
- *
- * ENCONTRO 1: apontamos para um arquivo JSON estático.
- * ENCONTRO 2: trocaremos por "/api/patients" — e nada mais no
- * frontend vai precisar mudar. Guarde essa promessa.
- */
-
-export async function listPatients() {
-  const response = await fetch(`/api/patients`);
-
+async function readApiResponse(response) {
+  const body = await response.json();
   if (!response.ok) {
-    throw new Error(`Não foi possível carregar os pacientes (HTTP ${response.status})`);
-  }
-
-  return response.json();
-}
-
-/**
- * Busca um paciente específico.
- * @param {number} id
- */
-export async function getPatient(id) {
-  const response = await fetch(`/api/patients/${id}`);
-
-  if (response.status === 404) {
-    throw new Error("Paciente não encontrado.");
-  }
-  if (!response.ok) {
-    throw new Error(`Falha ao buscar o paciente (HTTP ${response.status})`);
-  }
-
-  return response.json();
-}
-
-/* ============================================================
-   TODO API-1 (Encontro 2, Prática 2)
-   Implemente `createPatient(patient)`.
-
-   Precisa de três coisas que o GET não precisava:
-     1. method: "POST"
-     2. headers: { "Content-Type": "application/json" }
-     3. body: JSON.stringify(patient)
-
-   E o tratamento de erro é diferente: quando o servidor devolve
-   400, ele manda junto uma mensagem útil no corpo. Leia essa
-   mensagem e repasse para quem chamou, em vez de inventar um
-   texto genérico.
-   ============================================================ */
-
-export async function createPatient(patient) {
-  try {
-    const response = await fetch(`/api/patients`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(patient)
-    });
-    if (!response.ok) {
-      const errorData = await response.json();
-
-      throw new Error(errorData.error?.message || 'Erro ao cadastrar paciente');
-    }
-    const createdPatient = await response.json();
-    return createdPatient;
-  } catch (error) {
+    const error = new Error(body.error?.message || `Falha na requisição (HTTP ${response.status})`);
+    error.apiError = body;
     throw error;
   }
+  return body;
+}
+
+export async function listPatients() {
+  return readApiResponse(await fetch("/api/patients"));
+}
+
+export async function getPatient(id) {
+  return readApiResponse(await fetch(`/api/patients/${id}`));
+}
+
+export async function createPatient(patient) {
+  const response = await fetch("/api/patients", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patient),
+  });
+  return readApiResponse(response);
 }
 
 export async function getEncounters(id) {
-  const response = await fetch(`/api/patients/${id}/encounters`);
-
-  if (response.status === 404) {
-    throw new Error("Paciente não encontrado.");
-  }
-  if (!response.ok) {
-    throw new Error(`Falha ao buscar o paciente (HTTP ${response.status})`);
-  }
-
-  return response.json();
+  return readApiResponse(await fetch(`/api/patients/${id}/encounters`));
 }
 
-/**
- * Registra um novo atendimento para o paciente.
- * Se o backend devolver erro (status 400 ou 404), captura a mensagem do JSON.
- */
 export async function createEncounter(patientId, encounterData) {
   const response = await fetch(`/api/patients/${patientId}/encounters`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(encounterData),
   });
+  return readApiResponse(response);
+}
 
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.error?.message || `Erro ao registrar atendimento (HTTP ${response.status})`);
-  }
-
-  return response.json();
+export async function uploadPatientPhoto(patientId, file) {
+  const body = new FormData();
+  body.append("photo", file);
+  // O navegador define Content-Type e boundary do FormData.
+  const response = await fetch(`/api/patients/${patientId}/photo`, { method: "POST", body });
+  return readApiResponse(response);
 }
