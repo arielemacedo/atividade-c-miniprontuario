@@ -1,5 +1,6 @@
 import { db } from "../database.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../errors/HttpError.js";
+import { ConflictError, NotFoundError } from "../errors/HttpError.js";
+import type { CreatePatientInput } from "../validation/patients.schemas.js";
 
 type PatientRow = {
   id: number;
@@ -19,13 +20,7 @@ function toPatientJson(patient: PatientRow) {
   };
 }
 
-function isValidBirthDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
-// SQL, validacao e regras de paciente ficam aqui, sem req ou res.
+// SQL e regras de negocio ficam aqui; o formato da entrada e validado na rota.
 export const patientsService = {
   list() {
     const rows = db.prepare(
@@ -42,33 +37,21 @@ export const patientsService = {
     return toPatientJson(patient);
   },
 
-  create(data: any) {
-    const { name, birthDate, nationalId } = data ?? {};
-    if (typeof name !== "string" || name.trim() === "") {
-      throw new BadRequestError("O campo nome é obrigatório");
-    }
-    if (!isValidBirthDate(birthDate)) {
-      throw new BadRequestError("O campo data de nascimento deve ser uma data válida no formato AAAA-MM-DD");
-    }
-    if (typeof nationalId !== "string" || nationalId.trim() === "") {
-      throw new BadRequestError("O campo nationalId é obrigatório");
-    }
-
-    const normalizedName = name.trim();
-    const normalizedNationalId = nationalId.trim();
-    const duplicate = db.prepare("SELECT id FROM patients WHERE national_id = ?").get(normalizedNationalId);
+  create(data: CreatePatientInput) {
+    const { name, birthDate, nationalId } = data;
+    const duplicate = db.prepare("SELECT id FROM patients WHERE national_id = ?").get(nationalId);
     if (duplicate) {
       throw new ConflictError("Já existe um paciente com este CNS.");
     }
 
     const result = db.prepare(
       "INSERT INTO patients (name, birth_date, national_id, active) VALUES (?, ?, ?, 1)"
-    ).run(normalizedName, birthDate, normalizedNationalId);
+    ).run(name, birthDate, nationalId);
     return {
       id: Number(result.lastInsertRowid),
-      name: normalizedName,
+      name,
       birthDate,
-      nationalId: normalizedNationalId,
+      nationalId,
       active: true,
     };
   },

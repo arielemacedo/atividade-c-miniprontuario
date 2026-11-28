@@ -98,3 +98,23 @@ Content-Type: application/json
   "startedAt": "2026-08-17T09:30",
   "chiefComplaint": "Teste"
 }
+
+### 14. Validacao Zod: dois campos invalidos -> esperado 400 com details.name e details.birthDate
+POST {{host}}/api/patients
+Content-Type: application/json
+
+{
+  "name": "",
+  "birthDate": "data-invalida",
+  "nationalId": "123"
+}
+
+### 15. CNS duplicado -> esperado 409 (CNS do paciente 1 da carga inicial)
+POST {{host}}/api/patients
+Content-Type: application/json
+
+{
+  "name": "Paciente Duplicado",
+  "birthDate": "1990-04-12",
+  "nationalId": "700012345678901"
+}
