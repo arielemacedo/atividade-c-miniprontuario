@@ -75,7 +75,7 @@ export async function createPatient(patient) {
     if (!response.ok) {
       const errorData = await response.json();
 
-      throw new Error(errorData.error || 'Erro ao cadastrar paciente');
+      throw new Error(errorData.error?.message || 'Erro ao cadastrar paciente');
     }
     const createdPatient = await response.json();
     return createdPatient;
@@ -112,7 +112,7 @@ export async function createEncounter(patientId, encounterData) {
 
   if (!response.ok) {
     const errorData = await response.json();
-    throw new Error(errorData.error || `Erro ao registrar atendimento (HTTP ${response.status})`);
+    throw new Error(errorData.error?.message || `Erro ao registrar atendimento (HTTP ${response.status})`);
   }
 
   return response.json();

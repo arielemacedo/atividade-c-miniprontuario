@@ -1,4 +1,5 @@
 import { db } from "../database.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../errors/HttpError.js";
 
 type PatientRow = {
   id: number;
@@ -17,10 +18,6 @@ function toPatientJson(patient: PatientRow) {
     active: patient.active === 1,
   };
 }
-
-type CreatePatientResult =
-  | { success: true; patient: ReturnType<typeof toPatientJson> }
-  | { success: false; reason: "invalid_input" | "conflict"; message: string };
 
 function isValidBirthDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -41,40 +38,38 @@ export const patientsService = {
     const patient = db.prepare(
       "SELECT id, name, birth_date, national_id, active FROM patients WHERE id = ?"
     ).get(id) as PatientRow | undefined;
-    return patient ? toPatientJson(patient) : null;
+    if (!patient) throw new NotFoundError("Paciente não encontrado");
+    return toPatientJson(patient);
   },
 
-  create(data: any): CreatePatientResult {
+  create(data: any) {
     const { name, birthDate, nationalId } = data ?? {};
     if (typeof name !== "string" || name.trim() === "") {
-      return { success: false, reason: "invalid_input", message: "O campo nome é obrigatório" };
+      throw new BadRequestError("O campo nome é obrigatório");
     }
     if (!isValidBirthDate(birthDate)) {
-      return { success: false, reason: "invalid_input", message: "O campo data de nascimento deve ser uma data válida no formato AAAA-MM-DD" };
+      throw new BadRequestError("O campo data de nascimento deve ser uma data válida no formato AAAA-MM-DD");
     }
     if (typeof nationalId !== "string" || nationalId.trim() === "") {
-      return { success: false, reason: "invalid_input", message: "O campo nationalId é obrigatório" };
+      throw new BadRequestError("O campo nationalId é obrigatório");
     }
 
     const normalizedName = name.trim();
     const normalizedNationalId = nationalId.trim();
     const duplicate = db.prepare("SELECT id FROM patients WHERE national_id = ?").get(normalizedNationalId);
     if (duplicate) {
-      return { success: false, reason: "conflict", message: "Já existe um paciente com este CNS." };
+      throw new ConflictError("Já existe um paciente com este CNS.");
     }
 
     const result = db.prepare(
       "INSERT INTO patients (name, birth_date, national_id, active) VALUES (?, ?, ?, 1)"
     ).run(normalizedName, birthDate, normalizedNationalId);
     return {
-      success: true,
-      patient: {
-        id: Number(result.lastInsertRowid),
-        name: normalizedName,
-        birthDate,
-        nationalId: normalizedNationalId,
-        active: true,
-      },
+      id: Number(result.lastInsertRowid),
+      name: normalizedName,
+      birthDate,
+      nationalId: normalizedNationalId,
+      active: true,
     };
   },
 };
