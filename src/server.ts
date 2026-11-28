@@ -9,6 +9,7 @@ const PORT = Number(process.env.PORT ?? 3000);
 
 app.use(express.json());
 app.use(express.static("public"));
+app.use("/uploads", express.static("uploads"));
 
 app.get("/api/health", (_request, response) => {
   response.json({ status: "ok" });

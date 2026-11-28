@@ -118,3 +118,51 @@ Content-Type: application/json
   "birthDate": "1990-04-12",
   "nationalId": "700012345678901"
 }
+
+### Upload: ajuste os caminhos locais das imagens antes de executar os blocos 16, 17 e 20.
+### 16. Foto valida -> esperado 200 com photoUrl
+POST {{host}}/api/patients/1/photo
+Content-Type: multipart/form-data; boundary=ProntuarioBoundary
+
+--ProntuarioBoundary
+Content-Disposition: form-data; name="photo"; filename="foto.jpg"
+Content-Type: image/jpeg
+
+< ./foto.jpg
+--ProntuarioBoundary--
+
+### 17. Paciente inexistente -> esperado 404
+POST {{host}}/api/patients/9999/photo
+Content-Type: multipart/form-data; boundary=ProntuarioBoundary
+
+--ProntuarioBoundary
+Content-Disposition: form-data; name="photo"; filename="foto.jpg"
+Content-Type: image/jpeg
+
+< ./foto.jpg
+--ProntuarioBoundary--
+
+### 18. Sem arquivo -> esperado 422
+POST {{host}}/api/patients/1/photo
+
+### 19. Texto renomeado para jpg e MIME forjado -> esperado 422
+POST {{host}}/api/patients/1/photo
+Content-Type: multipart/form-data; boundary=ProntuarioBoundary
+
+--ProntuarioBoundary
+Content-Disposition: form-data; name="photo"; filename="foto.jpg"
+Content-Type: image/jpeg
+
+Este conteudo e texto, nao uma imagem JPEG.
+--ProntuarioBoundary--
+
+### 20. Foto acima de 2MB -> esperado 413
+POST {{host}}/api/patients/1/photo
+Content-Type: multipart/form-data; boundary=ProntuarioBoundary
+
+--ProntuarioBoundary
+Content-Disposition: form-data; name="photo"; filename="foto-grande.jpg"
+Content-Type: image/jpeg
+
+< ./foto-grande.jpg
+--ProntuarioBoundary--

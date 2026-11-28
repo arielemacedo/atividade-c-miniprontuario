@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { BadRequestError, HttpError, PayloadTooLargeError } from "../errors/HttpError.js";
+import multer from "multer";
+import { BadRequestError, HttpError, PayloadTooLargeError, UnprocessableEntityError } from "../errors/HttpError.js";
 
 // Os quatro parametros permitem que o Express reconheca o middleware de erro.
 export function errorHandler(error: unknown, _request: Request, response: Response, next: NextFunction) {
@@ -8,7 +9,11 @@ export function errorHandler(error: unknown, _request: Request, response: Respon
     return;
   }
 
-  if (error instanceof SyntaxError && "type" in error && error.type === "entity.parse.failed") {
+  if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
+    error = new PayloadTooLargeError("A foto deve ter no máximo 2 MB.");
+  } else if (error instanceof multer.MulterError) {
+    error = new UnprocessableEntityError("Envie uma única foto no campo 'photo'.");
+  } else if (error instanceof SyntaxError && "type" in error && error.type === "entity.parse.failed") {
     error = new BadRequestError("JSON malformado.");
   } else if (error instanceof Error && "type" in error && error.type === "entity.too.large") {
     error = new PayloadTooLargeError("Corpo da requisição excede o tamanho permitido.");

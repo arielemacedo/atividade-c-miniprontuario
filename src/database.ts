@@ -15,3 +15,9 @@ export const db = new Database(DATABASE_FILE);
 
 // SQLite nao aplica chave estrangeira por padrao. Isso liga a verificacao.
 db.pragma("foreign_keys = ON");
+
+// Adiciona a coluna ao banco da atividade A sem apagar os pacientes existentes.
+const columns = db.prepare("PRAGMA table_info(patients)").all() as { name: string }[];
+if (columns.length > 0 && !columns.some(column => column.name === "photo_path")) {
+  db.exec("ALTER TABLE patients ADD COLUMN photo_path TEXT");
+}

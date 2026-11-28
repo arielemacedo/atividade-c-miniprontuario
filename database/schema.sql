@@ -15,7 +15,8 @@ CREATE TABLE patients (
   name        TEXT    NOT NULL,
   birth_date  TEXT    NOT NULL, 
   national_id TEXT    NOT NULL UNIQUE,
-  active      INTEGER NOT NULL DEFAULT 1   
+  active      INTEGER NOT NULL DEFAULT 1,
+  photo_path  TEXT
 );
 
 -- ------------------------------------------------------------

@@ -8,6 +8,7 @@ type PatientRow = {
   birth_date: string;
   national_id: string;
   active: number;
+  photo_path: string | null;
 };
 
 function toPatientJson(patient: PatientRow) {
@@ -17,6 +18,7 @@ function toPatientJson(patient: PatientRow) {
     birthDate: patient.birth_date,
     nationalId: patient.national_id,
     active: patient.active === 1,
+    photoUrl: patient.photo_path,
   };
 }
 
@@ -24,14 +26,14 @@ function toPatientJson(patient: PatientRow) {
 export const patientsService = {
   list() {
     const rows = db.prepare(
-      "SELECT id, name, birth_date, national_id, active FROM patients ORDER BY name"
+      "SELECT id, name, birth_date, national_id, active, photo_path FROM patients ORDER BY name"
     ).all() as PatientRow[];
     return rows.map(toPatientJson);
   },
 
   getById(id: string) {
     const patient = db.prepare(
-      "SELECT id, name, birth_date, national_id, active FROM patients WHERE id = ?"
+      "SELECT id, name, birth_date, national_id, active, photo_path FROM patients WHERE id = ?"
     ).get(id) as PatientRow | undefined;
     if (!patient) throw new NotFoundError("Paciente não encontrado");
     return toPatientJson(patient);
@@ -53,6 +55,13 @@ export const patientsService = {
       birthDate,
       nationalId,
       active: true,
+      photoUrl: null,
     };
+  },
+
+  setPhoto(id: string, filename: string) {
+    patientsService.getById(id);
+    db.prepare("UPDATE patients SET photo_path = ? WHERE id = ?").run(`/uploads/${filename}`, id);
+    return patientsService.getById(id);
   },
 };
