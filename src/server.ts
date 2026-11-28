@@ -13,7 +13,32 @@ import express, { response } from "express";
 
 import { db } from "./database.js";
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT ?? 3000);
+
+type PatientRow = {
+  id: number;
+  name: string;
+  birth_date: string;
+  national_id: string;
+  active: number;
+};
+
+// Lista, detalhe e criacao devem devolver o mesmo contrato para o frontend.
+function toPatientJson(patient: PatientRow) {
+  return {
+    id: patient.id,
+    name: patient.name,
+    birthDate: patient.birth_date,
+    nationalId: patient.national_id,
+    active: patient.active === 1,
+  };
+}
+
+function isValidBirthDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 // ------------------------------------------------------------
 // MIDDLEWARES - executam ANTES das rotas, em ordem
@@ -52,20 +77,20 @@ app.get("/api/patients", (req, res) => {
       SELECT 
         id, 
         name, 
-        birth_date as birthDate, 
-        national_id as nationalId, 
+        birth_date,
+        national_id,
         active 
         FROM patients
         ORDER BY name
     `,
       )
-      .all();
+      .all() as PatientRow[];
 
     if (!patients) {
       return response.status(404).json({ error: "Paciente não encontrado" });
     }
 
-    return res.status(200).json(patients);
+    return res.status(200).json(patients.map(toPatientJson));
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     return res.status(500).json({ error: errorMessage });
@@ -84,33 +109,40 @@ app.get("/api/patients", (req, res) => {
 // ============================================================
 app.post("/api/patients", (req, res) => {
   try {
-    const { name, birthDate, nationalId } = req.body;
+    const { name, birthDate, nationalId } = req.body ?? {};
 
-    if (!name || name.trim() === "") {
+    if (typeof name !== "string" || name.trim() === "") {
       return res.status(400).json({ error: "O campo nome é obrigatório" });
     }
-    if (!birthDate || birthDate.trim() === "") {
+    if (!isValidBirthDate(birthDate)) {
       return res
         .status(400)
-        .json({ error: "O campo data de nascimento é obrigatório" });
+        .json({ error: "O campo data de nascimento deve ser uma data válida no formato AAAA-MM-DD" });
     }
-    if (!nationalId || nationalId.trim() === "") {
+    if (typeof nationalId !== "string" || nationalId.trim() === "") {
       return res
         .status(400)
         .json({ error: "O campo nationalId é obrigatório" });
+    }
+
+    const normalizedName = name.trim();
+    const normalizedNationalId = nationalId.trim();
+    const duplicate = db.prepare("SELECT id FROM patients WHERE national_id = ?").get(normalizedNationalId);
+    if (duplicate) {
+      return res.status(409).json({ error: "Já existe um paciente com este CNS." });
     }
 
     const stmt = db.prepare(
       `INSERT INTO patients (name, birth_date, national_id, active) VALUES(?,?,?,1)`,
     );
 
-    const resultado = stmt.run(name, birthDate, nationalId);
+    const resultado = stmt.run(normalizedName, birthDate, normalizedNationalId);
 
     return res.status(201).json({
       id: resultado.lastInsertRowid,
-      name,
+      name: normalizedName,
       birthDate,
-      nationalId,
+      nationalId: normalizedNationalId,
       active: true,
     });
   } catch (error) {
@@ -130,13 +162,13 @@ app.get("/api/patients/:id", (req, res) => {
   try {
     const { id } = req.params;
 
-    const patient = db.prepare(`SELECT * FROM patients WHERE id = ?`).get(id);
+    const patient = db.prepare(`SELECT id, name, birth_date, national_id, active FROM patients WHERE id = ?`).get(id) as PatientRow | undefined;
 
     if (!patient) {
       return res.status(404).json({ error: "Paciente não encontrado" });
     }
 
-    return res.status(200).json(patient);
+    return res.status(200).json(toPatientJson(patient));
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     return res.status(404).json({ error: errorMessage });
@@ -165,6 +197,7 @@ app.get("/api/patients/:id/encounters", (request, response) => {
       notes 
     FROM encounters 
     WHERE patient_id = ?
+    ORDER BY started_at DESC, id DESC
   `,
     )
     .all(id);
